@@ -1,0 +1,101 @@
+<style>
+  .root {
+    flex-direction: column;
+    align-items: center;
+    padding: 24;
+    gap: 8;
+    background-color: rgba(0, 12, 30, 0.94);
+    border-radius: 14;
+    width: 320;
+    border-width: 1;
+    border-color: rgba(0, 180, 220, 0.4);
+  }
+  .title {
+    font-size: 26;
+    color: #ff4444;
+    font-weight: 700;
+  }
+  .rating {
+    font-size: 36;
+    color: #ffd740;
+    font-weight: 700;
+  }
+  .row {
+    flex-direction: row;
+    justify-content: space-between;
+    width: 260;
+  }
+  .label {
+    font-size: 13;
+    color: rgba(0, 200, 255, 0.6);
+  }
+  .value {
+    font-size: 14;
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .score-big {
+    font-size: 28;
+    color: #00e5ff;
+    font-weight: 700;
+  }
+  .btn {
+    padding: 12;
+    background-color: rgba(0, 140, 200, 0.15);
+    border-radius: 8;
+    width: 260;
+    align-items: center;
+    cursor: pointer;
+    border-width: 1;
+    border-color: rgba(0, 180, 220, 0.3);
+    margin-top: 4;
+  }
+  .btn-text {
+    font-size: 16;
+    color: #ffffff;
+    font-weight: 500;
+  }
+  .divider {
+    width: 260;
+    height: 1;
+    background-color: rgba(0, 180, 220, 0.2);
+    margin-top: 4;
+    margin-bottom: 4;
+  }
+</style>
+<Panel class="root">
+  <div class="title" id="title">MISSION FAILED</div>
+  <div class="score-big" id="final-score">0</div>
+  <div class="rating" id="rating">B</div>
+  <div class="divider"></div>
+  <div class="row">
+    <div class="label">WAVE REACHED</div>
+    <div class="value" id="wave">1</div>
+  </div>
+  <div class="row">
+    <div class="label">ENEMIES SUNK</div>
+    <div class="value" id="kills">0</div>
+  </div>
+  <div class="row">
+    <div class="label">TORPEDOES FIRED</div>
+    <div class="value" id="torpedoes-fired">0</div>
+  </div>
+  <div class="row">
+    <div class="label">ACCURACY</div>
+    <div class="value" id="accuracy">0%</div>
+  </div>
+  <div class="row">
+    <div class="label">BEST COMBO</div>
+    <div class="value" id="best-combo">0x</div>
+  </div>
+  <div class="row">
+    <div class="label">DEPTH CHARGES DODGED</div>
+    <div class="value" id="dodged">0</div>
+  </div>
+  <div class="btn" id="btn-retry">
+    <div class="btn-text">RETRY</div>
+  </div>
+  <div class="btn" id="btn-menu">
+    <div class="btn-text">MAIN MENU</div>
+  </div>
+</Panel>

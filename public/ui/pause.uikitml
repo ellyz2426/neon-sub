@@ -1,0 +1,45 @@
+<style>
+  .root {
+    flex-direction: column;
+    align-items: center;
+    padding: 24;
+    gap: 10;
+    background-color: rgba(0, 12, 30, 0.94);
+    border-radius: 14;
+    width: 280;
+    border-width: 1;
+    border-color: rgba(0, 180, 220, 0.4);
+  }
+  .title {
+    font-size: 24;
+    color: #00e5ff;
+    font-weight: 700;
+  }
+  .btn {
+    padding: 12;
+    background-color: rgba(0, 140, 200, 0.15);
+    border-radius: 8;
+    width: 220;
+    align-items: center;
+    cursor: pointer;
+    border-width: 1;
+    border-color: rgba(0, 180, 220, 0.3);
+  }
+  .btn-text {
+    font-size: 16;
+    color: #ffffff;
+    font-weight: 500;
+  }
+</style>
+<Panel class="root">
+  <div class="title">PAUSED</div>
+  <div class="btn" id="btn-resume">
+    <div class="btn-text">RESUME</div>
+  </div>
+  <div class="btn" id="btn-restart">
+    <div class="btn-text">RESTART</div>
+  </div>
+  <div class="btn" id="btn-quit">
+    <div class="btn-text">QUIT</div>
+  </div>
+</Panel>

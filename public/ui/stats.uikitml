@@ -1,0 +1,75 @@
+<style>
+  .root {
+    flex-direction: column;
+    align-items: center;
+    padding: 24;
+    gap: 6;
+    background-color: rgba(0, 12, 30, 0.94);
+    border-radius: 14;
+    width: 300;
+    border-width: 1;
+    border-color: rgba(0, 180, 220, 0.4);
+  }
+  .title {
+    font-size: 22;
+    color: #00e5ff;
+    font-weight: 700;
+    margin-bottom: 6;
+  }
+  .row {
+    flex-direction: row;
+    justify-content: space-between;
+    width: 250;
+  }
+  .label {
+    font-size: 12;
+    color: rgba(0, 200, 255, 0.6);
+  }
+  .value {
+    font-size: 13;
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .btn {
+    padding: 10;
+    background-color: rgba(0, 140, 200, 0.15);
+    border-radius: 8;
+    width: 180;
+    align-items: center;
+    cursor: pointer;
+    border-width: 1;
+    border-color: rgba(0, 180, 220, 0.3);
+    margin-top: 8;
+  }
+  .btn-text {
+    font-size: 14;
+    color: #ffffff;
+  }
+  .divider {
+    width: 250;
+    height: 1;
+    background-color: rgba(0, 180, 220, 0.15);
+  }
+</style>
+<Panel class="root">
+  <div class="title">CAREER STATS</div>
+  <div class="row"><div class="label">GAMES PLAYED</div><div class="value" id="games">0</div></div>
+  <div class="divider"></div>
+  <div class="row"><div class="label">TOTAL SCORE</div><div class="value" id="total-score">0</div></div>
+  <div class="row"><div class="label">HIGH SCORE</div><div class="value" id="high-score">0</div></div>
+  <div class="divider"></div>
+  <div class="row"><div class="label">ENEMIES SUNK</div><div class="value" id="total-kills">0</div></div>
+  <div class="row"><div class="label">TORPEDOES FIRED</div><div class="value" id="total-torps">0</div></div>
+  <div class="row"><div class="label">ACCURACY</div><div class="value" id="avg-accuracy">0%</div></div>
+  <div class="divider"></div>
+  <div class="row"><div class="label">BEST WAVE</div><div class="value" id="best-wave">0</div></div>
+  <div class="row"><div class="label">BEST COMBO</div><div class="value" id="best-combo">0x</div></div>
+  <div class="row"><div class="label">DEPTH CHARGES DODGED</div><div class="value" id="total-dodged">0</div></div>
+  <div class="row"><div class="label">MINES CLEARED</div><div class="value" id="mines-cleared">0</div></div>
+  <div class="row"><div class="label">BOSSES DEFEATED</div><div class="value" id="bosses">0</div></div>
+  <div class="row"><div class="label">POWER-UPS COLLECTED</div><div class="value" id="powerups">0</div></div>
+  <div class="row"><div class="label">SONAR PULSES</div><div class="value" id="sonars">0</div></div>
+  <div class="btn" id="btn-back">
+    <div class="btn-text">BACK</div>
+  </div>
+</Panel>
