@@ -54,6 +54,8 @@ interface DepthChargeData { mesh: Mesh; vy: number; targetDepth: number; }
 interface PowerUpData { mesh: Group; type: string; vy: number; phase: number; }
 interface ParticleData { mesh: Mesh; vx: number; vy: number; vz: number; life: number; maxLife: number; }
 interface BubbleData { mesh: Mesh; vy: number; vx: number; life: number; }
+interface JellyfishData { mesh: Group; phase: number; baseY: number; vx: number; pulseRate: number; }
+interface FishSchoolData { group: Group; vx: number; vy: number; phase: number; fishCount: number; }
 
 const DEPTH_Y = [0, -2.5, -5];
 const WAVE_NAMES = ['PATROL WATERS','HOSTILE ZONE','DEEP THREAT','MINE FIELD','DESTROYER FLEET','HUNTER PACK','TORPEDO ALLEY','DARK WATERS','IRON FLEET','LEVIATHAN','SILENT RUNNING','DEPTH CHARGE','WOLF PACK','STORM SURGE','ABYSS','KRAKEN WAKE','DEAD WATER','IRON CURTAIN','FINAL DIVE','NO QUARTER'];
@@ -78,6 +80,10 @@ export class GameSystem extends createSystem({}) {
 	private playerLight!: PointLight;
 	private borderWalls: Mesh[] = [];
 	private lightRays: Mesh[] = [];
+	private jellyfish: JellyfishData[] = [];
+	private fishSchools: FishSchoolData[] = [];
+	private seaweed: Mesh[] = [];
+	private causticLight!: PointLight;
 	private bossHpBarBg!: Mesh;
 	private bossHpBarFill!: Mesh;
 	private currentBoss: EnemyData | null = null;
@@ -91,6 +97,7 @@ export class GameSystem extends createSystem({}) {
 		this.buildEnv();
 		this.buildSub();
 		this.buildBossBar();
+		this.spawnAmbientLife();
 		(this._w as any).__gameSystem = this;
 	}
 
@@ -131,6 +138,11 @@ export class GameSystem extends createSystem({}) {
 			this.gameContainer.add(w);
 			this.borderWalls.push(w);
 		}
+
+		// Caustic shimmer light on the seabed
+		this.causticLight = new PointLight(0x40e0d0, 0.8, 20);
+		this.causticLight.position.set(0, -6, 2);
+		this.gameContainer.add(this.causticLight);
 	}
 
 	private genTerrain(sx: number, ex: number) {
@@ -159,6 +171,7 @@ export class GameSystem extends createSystem({}) {
 				const weed = new Mesh(new CylinderGeometry(0.03, 0.05, 1.5 + Math.random(), 4), new MeshStandardMaterial({ color: 0x00aa44, emissive: 0x004422, emissiveIntensity: 0.3 }));
 				weed.position.set(x + Math.random() * 2, -7 + Math.random() * 0.5, Math.random() - 0.5);
 				this.terrainGroup.add(weed); this.terrain.push(weed);
+				this.seaweed.push(weed);
 			}
 		}
 	}
@@ -196,6 +209,70 @@ export class GameSystem extends createSystem({}) {
 		this.bossHpBarFill = new Mesh(new PlaneGeometry(4, 0.12), new MeshBasicMaterial({ color: 0xff4444 }));
 		this.bossHpBarFill.position.set(0, 3, -2.99); this.bossHpBarFill.visible = false;
 		this.gameContainer.add(this.bossHpBarFill);
+	}
+
+	private spawnAmbientLife() {
+		// Jellyfish — translucent glowing creatures that drift and pulse
+		for (let i = 0; i < 8; i++) {
+			const jg = new Group();
+			const bellColor = [0xff80ab, 0x80d8ff, 0xb388ff, 0xa5d6a7, 0xffcc80][Math.floor(Math.random() * 5)];
+			const bell = new Mesh(
+				new SphereGeometry(0.15 + Math.random() * 0.1, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.6),
+				new MeshStandardMaterial({ color: bellColor, emissive: bellColor, emissiveIntensity: 0.4, transparent: true, opacity: 0.5, side: DoubleSide })
+			);
+			jg.add(bell);
+			// Tentacles
+			for (let t = 0; t < 4; t++) {
+				const tentacle = new Mesh(
+					new CylinderGeometry(0.008, 0.005, 0.4 + Math.random() * 0.3, 3),
+					new MeshBasicMaterial({ color: bellColor, transparent: true, opacity: 0.3 })
+				);
+				tentacle.position.set((Math.random() - 0.5) * 0.1, -0.25, (Math.random() - 0.5) * 0.1);
+				jg.add(tentacle);
+			}
+			const x = (Math.random() - 0.5) * 30;
+			const baseY = -1 - Math.random() * 5;
+			jg.position.set(x, baseY, -2 + Math.random() * 3);
+			this.gameContainer.add(jg);
+			this.jellyfish.push({
+				mesh: jg, phase: Math.random() * Math.PI * 2, baseY,
+				vx: (Math.random() - 0.5) * 0.3,
+				pulseRate: 1.5 + Math.random() * 1.5,
+			});
+		}
+
+		// Fish schools — small groups that swim across
+		for (let s = 0; s < 5; s++) {
+			const sg = new Group();
+			const fishColor = [0x00e5ff, 0xffd740, 0xff8a65, 0x69f0ae, 0xce93d8][Math.floor(Math.random() * 5)];
+			const count = 4 + Math.floor(Math.random() * 6);
+			for (let f = 0; f < count; f++) {
+				const fish = new Mesh(
+					new ConeGeometry(0.03, 0.12, 4),
+					new MeshStandardMaterial({ color: fishColor, emissive: fishColor, emissiveIntensity: 0.2 })
+				);
+				fish.rotation.z = Math.PI / 2;
+				fish.position.set(
+					(Math.random() - 0.5) * 1.2,
+					(Math.random() - 0.5) * 0.6,
+					(Math.random() - 0.5) * 0.4
+				);
+				sg.add(fish);
+			}
+			sg.position.set(
+				(Math.random() - 0.5) * 20,
+				-2 - Math.random() * 4,
+				-1 + Math.random() * 2
+			);
+			this.gameContainer.add(sg);
+			this.fishSchools.push({
+				group: sg,
+				vx: -(0.5 + Math.random() * 1.5) * (Math.random() > 0.5 ? 1 : -1),
+				vy: (Math.random() - 0.5) * 0.3,
+				phase: Math.random() * Math.PI * 2,
+				fishCount: count,
+			});
+		}
 	}
 
 	getState(): GameState { return this.state; }
@@ -290,6 +367,8 @@ export class GameSystem extends createSystem({}) {
 		this.updateParticles(dt);
 		this.updateBubbles(dt);
 		this.updateEnv(dt);
+		this.updateAmbientLife(dt);
+		this.updateDepthEffects();
 		this.updateTimers(dt);
 		this.updateCam(dt);
 		if (this.state.mode === 'speed') { this.state.speedTimer -= dt; if (this.state.speedTimer <= 0) this.endGame(); }
@@ -541,7 +620,11 @@ export class GameSystem extends createSystem({}) {
 				if (near && nd < 10) { const dx = near.mesh.position.x - t.mesh.position.x, dy = near.mesh.position.y - t.mesh.position.y, d = Math.sqrt(dx * dx + dy * dy); t.vx += (dx / d) * 20 * dt; t.vy += (dy / d) * 20 * dt; const sp = Math.sqrt(t.vx * t.vx + t.vy * t.vy); if (sp > 15) { t.vx = (t.vx / sp) * 15; t.vy = (t.vy / sp) * 15; } }
 			}
 			t.mesh.position.x += t.vx * dt; t.mesh.position.y += t.vy * dt;
-			if (!t.isEnemy && Math.random() < 0.4) this.spawnBubble(t.mesh.position.x - 0.3, t.mesh.position.y, 0.02 + Math.random() * 0.02);
+			if (!t.isEnemy && Math.random() < 0.6) {
+				this.spawnBubble(t.mesh.position.x - 0.3, t.mesh.position.y + (Math.random() - 0.5) * 0.1, 0.02 + Math.random() * 0.02);
+				// Extra trail particles for homing torpedoes
+				if (t.isHoming && Math.random() < 0.4) this.spawnBubble(t.mesh.position.x - 0.2, t.mesh.position.y + (Math.random() - 0.5) * 0.15, 0.03);
+			}
 			if (t.lifetime <= 0 || Math.abs(t.mesh.position.x) > 18 || Math.abs(t.mesh.position.y) > 10) { this.gameContainer.remove(t.mesh); this.torpedoList.splice(i, 1); }
 		}
 	}
@@ -702,6 +785,65 @@ export class GameSystem extends createSystem({}) {
 		if (Math.random() < 0.05) this.spawnBubble(this.submarine.position.x + (Math.random() - 0.5) * 20, -7 + Math.random(), 0.02 + Math.random() * 0.03);
 		while (this.bubbles.length > 50) { this.gameContainer.remove(this.bubbles[0].mesh); this.bubbles.shift(); }
 		while (this.particles.length > 80) { this.gameContainer.remove(this.particles[0].mesh); this.particles.shift(); }
+
+		// Seaweed sway
+		const swayTime = Date.now() * 0.001;
+		for (const weed of this.seaweed) {
+			weed.rotation.z = Math.sin(swayTime * 0.8 + weed.position.x * 0.5) * 0.15;
+			weed.rotation.x = Math.sin(swayTime * 0.6 + weed.position.x * 0.3) * 0.08;
+		}
+
+		// Caustic shimmer
+		this.causticLight.position.x = this.submarine.position.x + Math.sin(swayTime * 1.2) * 3;
+		this.causticLight.intensity = 0.5 + Math.sin(swayTime * 2.5) * 0.3 + Math.sin(swayTime * 1.7) * 0.2;
+	}
+
+	private updateAmbientLife(dt: number) {
+		// Jellyfish drift and pulse
+		for (const jf of this.jellyfish) {
+			jf.phase += dt * jf.pulseRate;
+			jf.mesh.position.x += jf.vx * dt;
+			jf.mesh.position.y = jf.baseY + Math.sin(jf.phase * 0.5) * 0.5;
+			// Pulse scale
+			const pulse = 1 + Math.sin(jf.phase) * 0.15;
+			jf.mesh.scale.set(pulse, 0.8 + Math.sin(jf.phase) * 0.2, pulse);
+			// Wrap around
+			if (jf.mesh.position.x > 20) jf.mesh.position.x = -20;
+			if (jf.mesh.position.x < -20) jf.mesh.position.x = 20;
+		}
+
+		// Fish school movement
+		for (const fs of this.fishSchools) {
+			fs.phase += dt;
+			fs.group.position.x += fs.vx * dt;
+			fs.group.position.y += Math.sin(fs.phase * 1.5) * dt * 0.2;
+			// Slight school wobble
+			fs.group.rotation.z = Math.sin(fs.phase * 2) * 0.05;
+			// Wrap
+			if (fs.vx > 0 && fs.group.position.x > 20) fs.group.position.x = -20;
+			if (fs.vx < 0 && fs.group.position.x < -20) fs.group.position.x = 20;
+		}
+	}
+
+	private updateDepthEffects() {
+		const s = this.state;
+		const scheme = COLOR_SCHEMES[s.colorScheme];
+		// Dynamic fog density based on depth
+		const fogDensities = [0.025, 0.04, 0.065];
+		const targetDensity = fogDensities[s.depthLevel];
+		this.fog.density += (targetDensity - this.fog.density) * 0.05;
+		// Ambient light intensity decreases with depth
+		const ambientLevels = [0.6, 0.4, 0.2];
+		this.ambientLight.intensity += (ambientLevels[s.depthLevel] - this.ambientLight.intensity) * 0.05;
+		// Player light radius increases with depth
+		const lightDist = [12, 15, 20];
+		this.playerLight.distance = lightDist[s.depthLevel];
+		// Light ray visibility — dimmer at depth
+		const rayOpacityBase = [0.04, 0.02, 0.005];
+		for (const ray of this.lightRays) {
+			const base = rayOpacityBase[s.depthLevel];
+			(ray.material as MeshBasicMaterial).opacity = base + Math.sin(Date.now() * 0.001 + ray.position.x) * base * 0.5;
+		}
 	}
 
 	private updateCam(dt: number) {
