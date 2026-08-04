@@ -1,0 +1,66 @@
+{
+  "version": "iwsdk.scene.v1",
+  "units": "meters",
+  "components": {
+    "com.iwsdk.components.DomeGradient": {
+      "sky": [0.0, 0.02, 0.08, 1],
+      "equator": [0.0, 0.05, 0.15, 1],
+      "ground": [0.0, 0.03, 0.1, 1],
+      "intensity": 0.6
+    },
+    "com.iwsdk.components.IBLGradient": {
+      "sky": [0.0, 0.1, 0.2, 1],
+      "equator": [0.0, 0.08, 0.18, 1],
+      "ground": [0.0, 0.05, 0.12, 1],
+      "intensity": 0.5
+    }
+  },
+  "resources": {},
+  "nodes": [
+    {
+      "id": "menu-panel",
+      "name": "Menu Panel",
+      "content": { "type": "asset", "asset": "menu-panel" },
+      "transform": { "position": [0, 1.5, -2], "scale": 0.4 },
+      "components": { "RayInteractable": {} }
+    },
+    {
+      "id": "hud-panel",
+      "name": "HUD Panel",
+      "content": { "type": "asset", "asset": "hud-panel" },
+      "transform": { "position": [0, 2.2, -1.5], "scale": 0.35 },
+      "components": {
+        "RayInteractable": {},
+        "ScreenSpace": { "top": "10px", "left": "10px", "width": "25vw", "height": "20%" }
+      }
+    },
+    {
+      "id": "pause-panel",
+      "name": "Pause Panel",
+      "content": { "type": "asset", "asset": "pause-panel" },
+      "transform": { "position": [0, 1.5, -1.8], "scale": 0.4 },
+      "components": { "RayInteractable": {} }
+    },
+    {
+      "id": "results-panel",
+      "name": "Results Panel",
+      "content": { "type": "asset", "asset": "results-panel" },
+      "transform": { "position": [0, 1.5, -2], "scale": 0.4 },
+      "components": { "RayInteractable": {} }
+    },
+    {
+      "id": "settings-panel",
+      "name": "Settings Panel",
+      "content": { "type": "asset", "asset": "settings-panel" },
+      "transform": { "position": [0, 1.5, -2], "scale": 0.4 },
+      "components": { "RayInteractable": {} }
+    },
+    {
+      "id": "stats-panel",
+      "name": "Stats Panel",
+      "content": { "type": "asset", "asset": "stats-panel" },
+      "transform": { "position": [0, 1.5, -2], "scale": 0.4 },
+      "components": { "RayInteractable": {} }
+    }
+  ]
+}

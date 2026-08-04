@@ -1,0 +1,107 @@
+<style>
+  .root {
+    flex-direction: column;
+    align-items: center;
+    padding: 24;
+    gap: 10;
+    background-color: rgba(0, 12, 30, 0.94);
+    border-radius: 14;
+    width: 320;
+    border-width: 1;
+    border-color: rgba(0, 180, 220, 0.4);
+  }
+  .title {
+    font-size: 32;
+    color: #00e5ff;
+    font-weight: 700;
+    margin-bottom: 4;
+  }
+  .subtitle {
+    font-size: 13;
+    color: rgba(0, 200, 255, 0.6);
+    margin-bottom: 8;
+  }
+  .btn {
+    padding: 12;
+    background-color: rgba(0, 140, 200, 0.15);
+    border-radius: 8;
+    width: 260;
+    align-items: center;
+    cursor: pointer;
+    border-width: 1;
+    border-color: rgba(0, 180, 220, 0.3);
+  }
+  .btn-text {
+    font-size: 16;
+    color: #ffffff;
+    font-weight: 500;
+  }
+  .mode-row {
+    flex-direction: row;
+    gap: 6;
+    margin-top: 4;
+  }
+  .mode-btn {
+    padding: 8;
+    background-color: rgba(0, 100, 160, 0.2);
+    border-radius: 6;
+    align-items: center;
+    cursor: pointer;
+    width: 60;
+  }
+  .mode-btn-active {
+    padding: 8;
+    background-color: rgba(0, 180, 220, 0.35);
+    border-radius: 6;
+    align-items: center;
+    cursor: pointer;
+    width: 60;
+    border-width: 1;
+    border-color: rgba(0, 220, 255, 0.6);
+  }
+  .mode-text {
+    font-size: 11;
+    color: rgba(200, 240, 255, 0.8);
+  }
+  .diff-row {
+    flex-direction: row;
+    gap: 6;
+  }
+  .label {
+    font-size: 12;
+    color: rgba(0, 200, 255, 0.5);
+    margin-top: 6;
+  }
+  .highscore {
+    font-size: 14;
+    color: #ffd740;
+    margin-top: 4;
+  }
+</style>
+<Panel class="root">
+  <div class="title" id="title">NEON SUB</div>
+  <div class="subtitle">SUBMARINE WARFARE ARCADE</div>
+  <div class="highscore" id="highscore">BEST: 0</div>
+  <div class="btn" id="btn-play">
+    <div class="btn-text">DIVE IN</div>
+  </div>
+  <div class="label">MODE</div>
+  <div class="mode-row">
+    <div class="mode-btn-active" id="mode-arcade"><div class="mode-text">ARCADE</div></div>
+    <div class="mode-btn" id="mode-speed"><div class="mode-text">SPEED</div></div>
+    <div class="mode-btn" id="mode-zen"><div class="mode-text">ZEN</div></div>
+    <div class="mode-btn" id="mode-challenge"><div class="mode-text">TRIAL</div></div>
+  </div>
+  <div class="label">DIFFICULTY</div>
+  <div class="diff-row">
+    <div class="mode-btn-active" id="diff-normal"><div class="mode-text">NORMAL</div></div>
+    <div class="mode-btn" id="diff-hard"><div class="mode-text">HARD</div></div>
+    <div class="mode-btn" id="diff-insane"><div class="mode-text">INSANE</div></div>
+  </div>
+  <div class="btn" id="btn-settings">
+    <div class="btn-text">SETTINGS</div>
+  </div>
+  <div class="btn" id="btn-stats">
+    <div class="btn-text">STATS</div>
+  </div>
+</Panel>

@@ -1,0 +1,111 @@
+<style>
+  .root {
+    flex-direction: column;
+    align-items: center;
+    padding: 24;
+    gap: 8;
+    background-color: rgba(0, 12, 30, 0.94);
+    border-radius: 14;
+    width: 300;
+    border-width: 1;
+    border-color: rgba(0, 180, 220, 0.4);
+  }
+  .title {
+    font-size: 22;
+    color: #00e5ff;
+    font-weight: 700;
+    margin-bottom: 6;
+  }
+  .row {
+    flex-direction: row;
+    justify-content: space-between;
+    width: 250;
+    align-items: center;
+  }
+  .label {
+    font-size: 13;
+    color: rgba(0, 200, 255, 0.6);
+  }
+  .value {
+    font-size: 13;
+    color: #ffffff;
+  }
+  .btn {
+    padding: 10;
+    background-color: rgba(0, 140, 200, 0.15);
+    border-radius: 8;
+    width: 180;
+    align-items: center;
+    cursor: pointer;
+    border-width: 1;
+    border-color: rgba(0, 180, 220, 0.3);
+    margin-top: 8;
+  }
+  .btn-text {
+    font-size: 14;
+    color: #ffffff;
+  }
+  .section {
+    font-size: 12;
+    color: rgba(0, 200, 255, 0.4);
+    margin-top: 6;
+    align-self: flex-start;
+    margin-left: 25;
+  }
+  .slider-row {
+    flex-direction: row;
+    gap: 8;
+    align-items: center;
+  }
+  .slider-btn {
+    padding: 6;
+    background-color: rgba(0, 140, 200, 0.2);
+    border-radius: 4;
+    cursor: pointer;
+    width: 30;
+    align-items: center;
+  }
+  .slider-text {
+    font-size: 14;
+    color: #ffffff;
+  }
+</style>
+<Panel class="root">
+  <div class="title">SETTINGS</div>
+  <div class="section">AUDIO</div>
+  <div class="row">
+    <div class="label">SFX VOLUME</div>
+    <div class="slider-row">
+      <div class="slider-btn" id="sfx-down"><div class="slider-text">-</div></div>
+      <div class="value" id="sfx-vol">100%</div>
+      <div class="slider-btn" id="sfx-up"><div class="slider-text">+</div></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="label">MUSIC VOLUME</div>
+    <div class="slider-row">
+      <div class="slider-btn" id="music-down"><div class="slider-text">-</div></div>
+      <div class="value" id="music-vol">100%</div>
+      <div class="slider-btn" id="music-up"><div class="slider-text">+</div></div>
+    </div>
+  </div>
+  <div class="section">DISPLAY</div>
+  <div class="row">
+    <div class="label">SCREEN SHAKE</div>
+    <div class="slider-row">
+      <div class="slider-btn" id="shake-toggle"><div class="value" id="shake-val">ON</div></div>
+    </div>
+  </div>
+  <div class="section">THEME</div>
+  <div class="row">
+    <div class="label">COLOR SCHEME</div>
+    <div class="slider-row">
+      <div class="slider-btn" id="scheme-prev"><div class="slider-text">&lt;</div></div>
+      <div class="value" id="scheme-name">DEEP SEA</div>
+      <div class="slider-btn" id="scheme-next"><div class="slider-text">&gt;</div></div>
+    </div>
+  </div>
+  <div class="btn" id="btn-back">
+    <div class="btn-text">BACK</div>
+  </div>
+</Panel>

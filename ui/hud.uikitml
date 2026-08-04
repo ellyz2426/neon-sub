@@ -1,0 +1,111 @@
+<style>
+  .root {
+    flex-direction: column;
+    padding: 10;
+    gap: 4;
+    background-color: rgba(0, 8, 20, 0.7);
+    border-radius: 8;
+    width: 280;
+    border-width: 1;
+    border-color: rgba(0, 180, 220, 0.25);
+  }
+  .row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .label {
+    font-size: 12;
+    color: rgba(0, 200, 255, 0.6);
+  }
+  .value {
+    font-size: 14;
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .score-val {
+    font-size: 18;
+    color: #00e5ff;
+    font-weight: 700;
+  }
+  .depth-bar {
+    width: 200;
+    height: 8;
+    background-color: rgba(0, 100, 160, 0.3);
+    border-radius: 4;
+  }
+  .depth-fill {
+    width: 100;
+    height: 8;
+    background-color: rgba(0, 180, 220, 0.7);
+    border-radius: 4;
+  }
+  .warn {
+    font-size: 16;
+    color: #ff4444;
+    font-weight: 700;
+    align-self: center;
+  }
+  .torpedo-row {
+    flex-direction: row;
+    gap: 4;
+    align-items: center;
+  }
+  .torp-icon {
+    font-size: 11;
+    color: #ffd740;
+  }
+  .sonar-text {
+    font-size: 11;
+    color: #76ff03;
+  }
+  .combo-text {
+    font-size: 14;
+    color: #ffd740;
+    font-weight: 700;
+    align-self: center;
+  }
+  .wave-text {
+    font-size: 16;
+    color: #00e5ff;
+    font-weight: 700;
+    align-self: center;
+  }
+  .powerup-text {
+    font-size: 12;
+    color: #76ff03;
+    align-self: center;
+  }
+</style>
+<Panel class="root">
+  <div class="row">
+    <div class="label">SCORE</div>
+    <div class="score-val" id="score">0</div>
+  </div>
+  <div class="row">
+    <div class="label">WAVE</div>
+    <div class="value" id="wave">1</div>
+  </div>
+  <div class="row">
+    <div class="label">LIVES</div>
+    <div class="value" id="lives">♥♥♥</div>
+  </div>
+  <div class="row">
+    <div class="label">TORPEDOES</div>
+    <div class="torpedo-row">
+      <div class="value" id="torpedoes">●●●●●</div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="label">DEPTH</div>
+    <div class="value" id="depth">SHALLOW</div>
+  </div>
+  <div class="row">
+    <div class="label">SONAR</div>
+    <div class="sonar-text" id="sonar">READY</div>
+  </div>
+  <div class="combo-text" id="combo"></div>
+  <div class="wave-text" id="wave-announce"></div>
+  <div class="powerup-text" id="powerup-text"></div>
+  <div class="warn" id="warning"></div>
+</Panel>
