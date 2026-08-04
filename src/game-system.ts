@@ -56,6 +56,9 @@ interface ParticleData { mesh: Mesh; vx: number; vy: number; vz: number; life: n
 interface BubbleData { mesh: Mesh; vy: number; vx: number; life: number; }
 interface JellyfishData { mesh: Group; phase: number; baseY: number; vx: number; pulseRate: number; }
 interface FishSchoolData { group: Group; vx: number; vy: number; phase: number; fishCount: number; }
+interface ThermalVentData { mesh: Group; x: number; baseY: number; phase: number; nextBurst: number; active: boolean; }
+interface CurrentZoneData { mesh: Mesh; x: number; y: number; dx: number; dy: number; width: number; height: number; strength: number; }
+interface DebrisData { mesh: Group; x: number; y: number; }
 
 const DEPTH_Y = [0, -2.5, -5];
 const WAVE_NAMES = ['PATROL WATERS','HOSTILE ZONE','DEEP THREAT','MINE FIELD','DESTROYER FLEET','HUNTER PACK','TORPEDO ALLEY','DARK WATERS','IRON FLEET','LEVIATHAN','SILENT RUNNING','DEPTH CHARGE','WOLF PACK','STORM SURGE','ABYSS','KRAKEN WAKE','DEAD WATER','IRON CURTAIN','FINAL DIVE','NO QUARTER'];
@@ -87,6 +90,11 @@ export class GameSystem extends createSystem({}) {
 	private bossHpBarBg!: Mesh;
 	private bossHpBarFill!: Mesh;
 	private currentBoss: EnemyData | null = null;
+	private thermalVents: ThermalVentData[] = [];
+	private currentZones: CurrentZoneData[] = [];
+	private debris: DebrisData[] = [];
+	private damageOverlay!: Mesh;
+	private subDamageState = 0; // 0=pristine, 1=scratched, 2=damaged, 3=critical
 
 	career = { games: 0, totalScore: 0, highScore: 0, totalKills: 0, totalTorps: 0, totalTorpHits: 0, bestWave: 0, bestCombo: 0, totalDodged: 0, minesCleared: 0, bossesKilled: 0, powerUps: 0, sonarPulses: 0 };
 
@@ -97,7 +105,11 @@ export class GameSystem extends createSystem({}) {
 		this.buildEnv();
 		this.buildSub();
 		this.buildBossBar();
+		this.buildDamageOverlay();
 		this.spawnAmbientLife();
+		this.spawnThermalVents();
+		this.spawnDebris();
+		this.spawnCurrentZones();
 		(this._w as any).__gameSystem = this;
 	}
 
@@ -209,6 +221,112 @@ export class GameSystem extends createSystem({}) {
 		this.bossHpBarFill = new Mesh(new PlaneGeometry(4, 0.12), new MeshBasicMaterial({ color: 0xff4444 }));
 		this.bossHpBarFill.position.set(0, 3, -2.99); this.bossHpBarFill.visible = false;
 		this.gameContainer.add(this.bossHpBarFill);
+	}
+
+	private buildDamageOverlay() {
+		// Red overlay at edges of the camera for damage indication
+		this.damageOverlay = new Mesh(
+			new PlaneGeometry(30, 20),
+			new MeshBasicMaterial({ color: 0xff0000, transparent: true, opacity: 0, side: DoubleSide, blending: AdditiveBlending })
+		);
+		this.damageOverlay.position.set(0, 0, 11); // just in front of camera
+		this.gameContainer.add(this.damageOverlay);
+	}
+
+	private spawnThermalVents() {
+		// Thermal vents — periodic steam bursts from the seabed
+		const ventPositions = [-8, -2, 5, 10];
+		for (const x of ventPositions) {
+			const g = new Group();
+			// Vent mound
+			const mound = new Mesh(
+				new ConeGeometry(0.5, 0.4, 6),
+				new MeshStandardMaterial({ color: 0x3a2510, emissive: 0x401500, emissiveIntensity: 0.3 })
+			);
+			mound.position.y = 0.2;
+			g.add(mound);
+			// Glow ring at mouth
+			const glow = new Mesh(
+				new RingGeometry(0.15, 0.3, 8),
+				new MeshBasicMaterial({ color: 0xff6600, transparent: true, opacity: 0.4, side: DoubleSide, blending: AdditiveBlending })
+			);
+			glow.rotation.x = -Math.PI / 2;
+			glow.position.y = 0.4;
+			g.add(glow);
+			const baseY = -7.5;
+			g.position.set(x + (Math.random() - 0.5) * 2, baseY, Math.random() - 0.5);
+			this.gameContainer.add(g);
+			this.thermalVents.push({
+				mesh: g, x: g.position.x, baseY,
+				phase: Math.random() * Math.PI * 2,
+				nextBurst: 3 + Math.random() * 5,
+				active: false,
+			});
+		}
+	}
+
+	private spawnCurrentZones() {
+		// Underwater current zones — visible swirling indicators that push the sub
+		const zones = [
+			{ x: -5, y: -1, dx: 2, dy: 0, w: 6, h: 2, str: 1.5 },
+			{ x: 4, y: -4, dx: -1, dy: 1, w: 5, h: 2, str: 1.2 },
+			{ x: 8, y: -2.5, dx: 0, dy: -2, w: 3, h: 4, str: 1 },
+		];
+		for (const z of zones) {
+			const mesh = new Mesh(
+				new PlaneGeometry(z.w, z.h),
+				new MeshBasicMaterial({
+					color: 0x40e0d0, transparent: true, opacity: 0.02,
+					side: DoubleSide, blending: AdditiveBlending,
+				})
+			);
+			mesh.position.set(z.x, z.y, 0.5);
+			this.gameContainer.add(mesh);
+			this.currentZones.push({
+				mesh, x: z.x, y: z.y, dx: z.dx, dy: z.dy,
+				width: z.w, height: z.h, strength: z.str,
+			});
+		}
+	}
+
+	private spawnDebris() {
+		// Underwater shipwreck debris / anchor chains
+		const debrisItems = [
+			{ x: -10, y: -7 },
+			{ x: 6, y: -7.2 },
+			{ x: -3, y: -6.8 },
+		];
+		for (const d of debrisItems) {
+			const g = new Group();
+			// Broken hull section
+			const hull = new Mesh(
+				new BoxGeometry(1.5 + Math.random(), 0.4, 0.8),
+				new MeshStandardMaterial({ color: 0x3a3020, roughness: 0.9, metalness: 0.3, emissive: 0x0a0500, emissiveIntensity: 0.1 })
+			);
+			hull.rotation.z = (Math.random() - 0.5) * 0.4;
+			g.add(hull);
+			// Broken mast / rigging
+			const mast = new Mesh(
+				new CylinderGeometry(0.03, 0.04, 1 + Math.random()),
+				new MeshStandardMaterial({ color: 0x504030, roughness: 0.8 })
+			);
+			mast.position.set(0.3, 0.5, 0);
+			mast.rotation.z = -0.3 + Math.random() * 0.6;
+			g.add(mast);
+			// Anchor chain links
+			for (let i = 0; i < 3; i++) {
+				const link = new Mesh(
+					new TorusGeometry(0.08, 0.02, 4, 6),
+					new MeshStandardMaterial({ color: 0x604020, metalness: 0.5, roughness: 0.7 })
+				);
+				link.position.set(-0.5 - i * 0.15, 0.1, 0);
+				link.rotation.y = i * Math.PI / 2;
+				g.add(link);
+			}
+			g.position.set(d.x, d.y, Math.random() * 0.5 - 0.25);
+			this.gameContainer.add(g);
+			this.debris.push({ mesh: g, x: d.x, y: d.y });
+		}
 	}
 
 	private spawnAmbientLife() {
@@ -369,6 +487,9 @@ export class GameSystem extends createSystem({}) {
 		this.updateEnv(dt);
 		this.updateAmbientLife(dt);
 		this.updateDepthEffects();
+		this.updateThermalVents(dt);
+		this.updateCurrents(dt);
+		this.updateDamageVisuals(dt);
 		this.updateTimers(dt);
 		this.updateCam(dt);
 		if (this.state.mode === 'speed') { this.state.speedTimer -= dt; if (this.state.speedTimer <= 0) this.endGame(); }
@@ -566,7 +687,38 @@ export class GameSystem extends createSystem({}) {
 				if (e.mesh.position.x < 5) e.vx = Math.abs(e.speed) * 0.5;
 				if (e.mesh.position.x > 10) e.vx = -Math.abs(e.speed);
 				e.fireTimer -= dt;
-				if (e.fireTimer <= 0) { e.fireTimer = e.fireRate; this.enemyFire(e); this.spawnDC(e.mesh.position.x, e.mesh.position.y); }
+				const hpRatio = e.hp / e.maxHp;
+				// Multi-phase boss — more aggressive at lower HP
+				const phaseFireRate = hpRatio > 0.5 ? e.fireRate : hpRatio > 0.25 ? e.fireRate * 0.6 : e.fireRate * 0.35;
+				if (e.fireTimer <= 0) {
+					e.fireTimer = phaseFireRate;
+					if (hpRatio <= 0.25) {
+						// Desperate phase: shotgun burst + depth charges
+						for (let a = -0.4; a <= 0.4; a += 0.2) this.enemyFireAngled(e, a);
+						this.spawnDC(e.mesh.position.x, e.mesh.position.y);
+						this.spawnDC(e.mesh.position.x - 1, e.mesh.position.y);
+					} else if (hpRatio <= 0.5) {
+						// Enraged phase: triple shot + DC
+						this.enemyFire(e);
+						this.enemyFireAngled(e, 0.15);
+						this.enemyFireAngled(e, -0.15);
+						this.spawnDC(e.mesh.position.x, e.mesh.position.y);
+					} else {
+						this.enemyFire(e);
+						this.spawnDC(e.mesh.position.x, e.mesh.position.y);
+					}
+				}
+				// Boss eye glow pulsing based on HP
+				const eyeIntensity = hpRatio > 0.5 ? 0.5 : hpRatio > 0.25 ? 0.8 : 1;
+				for (const child of e.mesh.children) {
+					const cm = child as Mesh;
+					if (cm.material && (cm.material as MeshBasicMaterial).color) {
+						const c = (cm.material as MeshBasicMaterial).color;
+						if (c.r > 0.9 && c.g < 0.1) {
+							(cm.material as MeshBasicMaterial).opacity = eyeIntensity + Math.sin(Date.now() * 0.01) * 0.2;
+						}
+					}
+				}
 				const ratio = e.hp / e.maxHp;
 				this.bossHpBarFill.scale.x = Math.max(0, ratio);
 				this.bossHpBarFill.position.x = -(1 - ratio) * 2;
@@ -603,6 +755,19 @@ export class GameSystem extends createSystem({}) {
 		this.gameContainer.add(mesh);
 		this.torpedoList.push({ mesh, vx: (dx / d) * sp, vy: (dy / d) * sp, damage: 1, isHoming: false, isEnemy: true, lifetime: 4 });
 		const audio = (this._w as any).__audioSystem; if (audio) audio.playEnemyShoot();
+	}
+
+	private enemyFireAngled(en: EnemyData, angleOffset: number) {
+		const dx = this.submarine.position.x - en.mesh.position.x;
+		const dy = this.submarine.position.y - en.mesh.position.y;
+		const d = Math.sqrt(dx * dx + dy * dy);
+		if (d < 0.1) return;
+		const baseAngle = Math.atan2(dy, dx) + angleOffset;
+		const mesh = new Mesh(new CylinderGeometry(0.04, 0.03, 0.4, 6), new MeshStandardMaterial({ color: 0xff8800, emissive: 0xff6600, emissiveIntensity: 0.6 }));
+		mesh.rotation.z = Math.PI / 2 + angleOffset; mesh.position.copy(en.mesh.position);
+		const sp = en.type === 'boss' ? 7 : 5;
+		this.gameContainer.add(mesh);
+		this.torpedoList.push({ mesh, vx: Math.cos(baseAngle) * sp, vy: Math.sin(baseAngle) * sp, damage: 1, isHoming: false, isEnemy: true, lifetime: 4 });
 	}
 
 	private spawnDC(x: number, y: number) {
@@ -843,6 +1008,166 @@ export class GameSystem extends createSystem({}) {
 		for (const ray of this.lightRays) {
 			const base = rayOpacityBase[s.depthLevel];
 			(ray.material as MeshBasicMaterial).opacity = base + Math.sin(Date.now() * 0.001 + ray.position.x) * base * 0.5;
+		}
+	}
+
+	private updateThermalVents(dt: number) {
+		for (const vent of this.thermalVents) {
+			vent.phase += dt;
+			vent.nextBurst -= dt;
+
+			// Glow pulsing
+			const glowChild = vent.mesh.children[1];
+			if (glowChild) {
+				(glowChild as Mesh).material = (glowChild as Mesh).material as MeshBasicMaterial;
+				((glowChild as Mesh).material as MeshBasicMaterial).opacity = 0.2 + Math.sin(vent.phase * 3) * 0.2;
+			}
+
+			if (vent.nextBurst <= 0) {
+				vent.active = true;
+				vent.nextBurst = 5 + Math.random() * 8;
+
+				// Burst of hot bubbles upward
+				for (let i = 0; i < 8; i++) {
+					const sz = 0.05 + Math.random() * 0.08;
+					const mesh = new Mesh(
+						new SphereGeometry(sz, 4, 4),
+						new MeshBasicMaterial({ color: 0xff8800, transparent: true, opacity: 0.6, blending: AdditiveBlending })
+					);
+					mesh.position.set(
+						vent.x + (Math.random() - 0.5) * 0.3,
+						vent.baseY + 0.5 + Math.random() * 0.3,
+						(Math.random() - 0.5) * 0.3
+					);
+					this.gameContainer.add(mesh);
+					this.particles.push({
+						mesh, vx: (Math.random() - 0.5) * 0.5,
+						vy: 3 + Math.random() * 4, vz: (Math.random() - 0.5) * 0.3,
+						life: 1.5 + Math.random(), maxLife: 2,
+					});
+				}
+
+				// Check if player is above the vent
+				const dx = this.submarine.position.x - vent.x;
+				const subAboveVent = Math.abs(dx) < 1.5 && this.submarine.position.y < vent.baseY + 4;
+				if (subAboveVent && this.state.playing) {
+					// Push sub upward and deal minor damage
+					this.submarine.position.y = Math.min(DEPTH_Y[0] + 0.5, this.submarine.position.y + 1);
+					if (this.state.shieldTimer <= 0 && this.state.invincibleTimer <= 0 && Math.random() < 0.3) {
+						this.dmgPlayer();
+					}
+				}
+
+				const audio = (this._w as any).__audioSystem;
+				if (audio) audio.playSfxPublic(200, 'sine', 0.4, 0.08);
+			}
+		}
+	}
+
+	private updateCurrents(dt: number) {
+		const t = Date.now() * 0.001;
+		for (const zone of this.currentZones) {
+			// Visual pulsing of current zone
+			const mat = zone.mesh.material as MeshBasicMaterial;
+			mat.opacity = 0.015 + Math.sin(t * 2 + zone.x) * 0.01;
+
+			if (!this.state.playing) continue;
+
+			// Check if sub is inside the current zone
+			const sx = this.submarine.position.x;
+			const sy = this.submarine.position.y;
+			const hw = zone.width / 2;
+			const hh = zone.height / 2;
+			if (sx > zone.x - hw && sx < zone.x + hw && sy > zone.y - hh && sy < zone.y + hh) {
+				// Apply current force
+				this.submarine.position.x += zone.dx * zone.strength * dt;
+				this.submarine.position.y += zone.dy * zone.strength * dt;
+				// Clamp position
+				this.submarine.position.x = Math.max(-12, Math.min(12, this.submarine.position.x));
+				this.submarine.position.y = Math.max(DEPTH_Y[2] - 0.5, Math.min(DEPTH_Y[0] + 0.5, this.submarine.position.y));
+
+				// Spawn current indicator particles
+				if (Math.random() < 0.15) {
+					const mesh = new Mesh(
+						new PlaneGeometry(0.15, 0.02),
+						new MeshBasicMaterial({ color: 0x40e0d0, transparent: true, opacity: 0.3, blending: AdditiveBlending, side: DoubleSide })
+					);
+					mesh.position.set(
+						zone.x + (Math.random() - 0.5) * zone.width,
+						zone.y + (Math.random() - 0.5) * zone.height,
+						(Math.random() - 0.5) * 0.3
+					);
+					mesh.rotation.z = Math.atan2(zone.dy, zone.dx);
+					this.gameContainer.add(mesh);
+					this.particles.push({
+						mesh, vx: zone.dx * 2, vy: zone.dy * 2, vz: 0,
+						life: 1, maxLife: 1,
+					});
+				}
+			}
+		}
+	}
+
+	private updateDamageVisuals(dt: number) {
+		const s = this.state;
+		if (!s.playing) {
+			(this.damageOverlay.material as MeshBasicMaterial).opacity = 0;
+			this.subDamageState = 0;
+			return;
+		}
+
+		// Determine damage state from lives
+		const maxLives = s.mode === 'zen' ? 99 : s.difficulty === 'normal' ? 3 : s.difficulty === 'hard' ? 2 : 1;
+		const lifeRatio = s.lives / maxLives;
+		if (lifeRatio > 0.66) this.subDamageState = 0;
+		else if (lifeRatio > 0.33) this.subDamageState = 1;
+		else if (s.lives > 1) this.subDamageState = 2;
+		else this.subDamageState = 3;
+
+		// Hull color shift based on damage
+		const hullMesh = this.submarine.children[0] as Mesh;
+		if (hullMesh) {
+			const mat = hullMesh.material as MeshStandardMaterial;
+			const dmgColors = [0x2a4a5a, 0x3a4a4a, 0x4a3a3a, 0x5a2a2a];
+			mat.color.set(dmgColors[this.subDamageState]);
+			mat.emissiveIntensity = this.subDamageState === 3 ? 0.4 + Math.sin(Date.now() * 0.008) * 0.2 : 0.2;
+			if (this.subDamageState >= 2) {
+				mat.emissive.set(0x300800);
+			} else {
+				mat.emissive.set(0x001830);
+			}
+		}
+
+		// Damage overlay flash
+		const overlayMat = this.damageOverlay.material as MeshBasicMaterial;
+		if (s.invincibleTimer > 1.5) {
+			// Just took damage — bright flash
+			overlayMat.opacity = Math.max(0, (s.invincibleTimer - 1.5) * 0.3);
+		} else if (this.subDamageState === 3) {
+			// Critical — pulsing red
+			overlayMat.opacity = 0.03 + Math.sin(Date.now() * 0.006) * 0.02;
+		} else {
+			overlayMat.opacity = Math.max(0, overlayMat.opacity - dt * 2);
+		}
+		this.damageOverlay.position.set(this._w.camera.position.x, this._w.camera.position.y, this._w.camera.position.z - 1);
+
+		// Smoke/sparks from damaged sub
+		if (this.subDamageState >= 2 && Math.random() < 0.1) {
+			const mesh = new Mesh(
+				new SphereGeometry(0.03 + Math.random() * 0.04, 4, 4),
+				new MeshBasicMaterial({ color: this.subDamageState === 3 ? 0xff4400 : 0x666666, transparent: true, opacity: 0.5 })
+			);
+			mesh.position.set(
+				this.submarine.position.x + (Math.random() - 0.5) * 0.8,
+				this.submarine.position.y + 0.2,
+				(Math.random() - 0.5) * 0.2
+			);
+			this.gameContainer.add(mesh);
+			this.particles.push({
+				mesh, vx: (Math.random() - 0.5) * 0.5,
+				vy: 0.3 + Math.random() * 0.5, vz: 0,
+				life: 0.8 + Math.random() * 0.5, maxLife: 1.3,
+			});
 		}
 	}
 

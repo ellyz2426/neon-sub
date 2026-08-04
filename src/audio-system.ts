@@ -275,6 +275,34 @@ export class AudioSystem extends createSystem({}) {
 		osc.stop(now + 0.4);
 	}
 
+	playSfxPublic(freq: number, type: OscillatorType, duration: number, volume: number) {
+		this.playSfx(freq, type, duration, volume);
+	}
+
+	playCurrentWhoosh() {
+		if (!this.ctx) return;
+		this.ensureCtx();
+		const now = this.ctx.currentTime;
+		// Filtered noise for water current
+		const bufferSize = Math.floor(this.ctx.sampleRate * 0.4);
+		const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+		const data = buffer.getChannelData(0);
+		for (let i = 0; i < bufferSize; i++) {
+			data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize) * 0.3;
+		}
+		const noise = this.ctx.createBufferSource();
+		noise.buffer = buffer;
+		const noiseGain = this.ctx.createGain();
+		noiseGain.gain.setValueAtTime(0.04, now);
+		noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+		const filter = this.ctx.createBiquadFilter();
+		filter.type = 'bandpass';
+		filter.frequency.value = 400;
+		filter.Q.value = 1;
+		noise.connect(filter).connect(noiseGain).connect(this.sfxGain);
+		noise.start(now);
+	}
+
 	update() {
 		// Nothing per-frame needed
 	}

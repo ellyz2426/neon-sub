@@ -223,6 +223,22 @@ export class UISystem extends createSystem({}) {
 		let warning = '';
 		if (s.lives <= 1) warning = '⚠ CRITICAL DAMAGE';
 		if (s.mode === 'speed' && s.speedTimer <= 10) warning = `⏱ ${Math.ceil(s.speedTimer)}s`;
+
+		// Check if sub is in a current zone
+		const game = this.game as any;
+		if (game.currentZones) {
+			for (const zone of game.currentZones) {
+				const sx = game.submarine?.position?.x ?? 0;
+				const sy = game.submarine?.position?.y ?? 0;
+				const hw = zone.width / 2;
+				const hh = zone.height / 2;
+				if (sx > zone.x - hw && sx < zone.x + hw && sy > zone.y - hh && sy < zone.y + hh) {
+					if (!warning) warning = '〰 CURRENT ZONE';
+					break;
+				}
+			}
+		}
+
 		p.getElementById('warning')?.setProperties({ text: warning });
 	}
 
