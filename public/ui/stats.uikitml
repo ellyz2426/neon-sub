@@ -69,6 +69,7 @@
   <div class="row"><div class="label">BOSSES DEFEATED</div><div class="value" id="bosses">0</div></div>
   <div class="row"><div class="label">POWER-UPS COLLECTED</div><div class="value" id="powerups">0</div></div>
   <div class="row"><div class="label">SONAR PULSES</div><div class="value" id="sonars">0</div></div>
+  <div class="row"><div class="label">TREASURES FOUND</div><div class="value" id="treasures">0</div></div>
   <div class="btn" id="btn-back">
     <div class="btn-text">BACK</div>
   </div>

@@ -298,6 +298,7 @@ export class UISystem extends createSystem({}) {
 		p.getElementById('accuracy')?.setProperties({ text: `${accuracy}%` });
 		p.getElementById('best-combo')?.setProperties({ text: `${s.bestCombo}x` });
 		p.getElementById('dodged')?.setProperties({ text: `${s.depthChargesDodged}` });
+		p.getElementById('treasures-found')?.setProperties({ text: `${this.game.getTreasuresCollected()}` });
 
 		const rating = this.game.getPerformanceRating();
 		p.getElementById('rating')?.setProperties({ text: rating });
@@ -419,6 +420,7 @@ export class UISystem extends createSystem({}) {
 		p.getElementById('bosses')?.setProperties({ text: `${c.bossesKilled}` });
 		p.getElementById('powerups')?.setProperties({ text: `${c.powerUps}` });
 		p.getElementById('sonars')?.setProperties({ text: `${c.sonarPulses}` });
+		p.getElementById('treasures')?.setProperties({ text: `${c.treasuresFound || 0}` });
 	}
 
 	// ── Settings Persistence ─────────────────────────────────────

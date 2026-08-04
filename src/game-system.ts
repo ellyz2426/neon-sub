@@ -59,6 +59,9 @@ interface FishSchoolData { group: Group; vx: number; vy: number; phase: number; 
 interface ThermalVentData { mesh: Group; x: number; baseY: number; phase: number; nextBurst: number; active: boolean; }
 interface CurrentZoneData { mesh: Mesh; x: number; y: number; dx: number; dy: number; width: number; height: number; strength: number; }
 interface DebrisData { mesh: Group; x: number; y: number; }
+interface TreasureData { mesh: Group; x: number; y: number; vy: number; phase: number; value: number; collected: boolean; }
+interface MineChainData { mines: { mesh: Mesh; x: number; y: number; alive: boolean }[]; linkMeshes: Mesh[]; }
+interface PlanktonData { mesh: Mesh; x: number; y: number; baseOpacity: number; phase: number; }
 
 const DEPTH_Y = [0, -2.5, -5];
 const WAVE_NAMES = ['PATROL WATERS','HOSTILE ZONE','DEEP THREAT','MINE FIELD','DESTROYER FLEET','HUNTER PACK','TORPEDO ALLEY','DARK WATERS','IRON FLEET','LEVIATHAN','SILENT RUNNING','DEPTH CHARGE','WOLF PACK','STORM SURGE','ABYSS','KRAKEN WAKE','DEAD WATER','IRON CURTAIN','FINAL DIVE','NO QUARTER'];
@@ -95,8 +98,15 @@ export class GameSystem extends createSystem({}) {
 	private debris: DebrisData[] = [];
 	private damageOverlay!: Mesh;
 	private subDamageState = 0; // 0=pristine, 1=scratched, 2=damaged, 3=critical
+	private treasures: TreasureData[] = [];
+	private mineChains: MineChainData[] = [];
+	private plankton: PlanktonData[] = [];
+	private shockwaves: { mesh: Mesh; life: number; maxLife: number; maxRadius: number }[] = [];
+	private treasureSpawnTimer = 0;
+	private formationTimer = 0;
+	private treasuresCollected = 0;
 
-	career = { games: 0, totalScore: 0, highScore: 0, totalKills: 0, totalTorps: 0, totalTorpHits: 0, bestWave: 0, bestCombo: 0, totalDodged: 0, minesCleared: 0, bossesKilled: 0, powerUps: 0, sonarPulses: 0 };
+	career = { games: 0, totalScore: 0, highScore: 0, totalKills: 0, totalTorps: 0, totalTorpHits: 0, bestWave: 0, bestCombo: 0, totalDodged: 0, minesCleared: 0, bossesKilled: 0, powerUps: 0, sonarPulses: 0, treasuresFound: 0 };
 
 	init() {
 		this._w = (this as any).world;
@@ -110,6 +120,8 @@ export class GameSystem extends createSystem({}) {
 		this.spawnThermalVents();
 		this.spawnDebris();
 		this.spawnCurrentZones();
+		this.spawnBioluminescence();
+		this.spawnMineChains();
 		(this._w as any).__gameSystem = this;
 	}
 
@@ -396,6 +408,7 @@ export class GameSystem extends createSystem({}) {
 	getState(): GameState { return this.state; }
 	getCareer() { return this.career; }
 	getSchemes() { return COLOR_SCHEMES; }
+	getTreasuresCollected() { return this.treasuresCollected; }
 
 	startGame() {
 		this.clearAll();
@@ -439,8 +452,12 @@ export class GameSystem extends createSystem({}) {
 		for (const p of this.powerUpList) this.gameContainer.remove(p.mesh);
 		for (const p of this.particles) this.gameContainer.remove(p.mesh);
 		for (const b of this.bubbles) this.gameContainer.remove(b.mesh);
+		for (const t of this.treasures) this.gameContainer.remove(t.mesh);
+		for (const sw of this.shockwaves) this.gameContainer.remove(sw.mesh);
 		this.enemies = []; this.torpedoList = []; this.depthCharges = [];
 		this.powerUpList = []; this.particles = []; this.bubbles = [];
+		this.treasures = []; this.shockwaves = [];
+		this.treasureSpawnTimer = 0; this.formationTimer = 0; this.treasuresCollected = 0;
 		this.currentBoss = null;
 		this.bossHpBarBg.visible = false; this.bossHpBarFill.visible = false;
 	}
@@ -456,6 +473,7 @@ export class GameSystem extends createSystem({}) {
 		this.career.totalDodged += s.depthChargesDodged; this.career.minesCleared += s.minesCleared;
 		this.career.bossesKilled += s.bossesKilled; this.career.powerUps += s.powerUpsCollected;
 		this.career.sonarPulses += s.sonarPulsesUsed;
+		this.career.treasuresFound = (this.career.treasuresFound || 0) + this.treasuresCollected;
 		this.saveCareer();
 	}
 
@@ -490,6 +508,11 @@ export class GameSystem extends createSystem({}) {
 		this.updateThermalVents(dt);
 		this.updateCurrents(dt);
 		this.updateDamageVisuals(dt);
+		this.updateTreasures(dt);
+		this.updateMineChains(dt);
+		this.updatePlankton(dt);
+		this.updateShockwaves(dt);
+		this.updateFormations(dt);
 		this.updateTimers(dt);
 		this.updateCam(dt);
 		if (this.state.mode === 'speed') { this.state.speedTimer -= dt; if (this.state.speedTimer <= 0) this.endGame(); }
@@ -871,12 +894,45 @@ export class GameSystem extends createSystem({}) {
 				if (Math.sqrt(dx * dx + dy * dy) < 0.8) { this.killEnemy(e, ei); this.dmgPlayer(); }
 			}
 		}
+		// Mine chain collisions — torpedoes hitting chain mines
+		for (let ti = this.torpedoList.length - 1; ti >= 0; ti--) {
+			const t = this.torpedoList[ti]; if (t.isEnemy) continue;
+			for (const chain of this.mineChains) {
+				for (let mi = 0; mi < chain.mines.length; mi++) {
+					const mine = chain.mines[mi]; if (!mine.alive) continue;
+					const dx = t.mesh.position.x - mine.x;
+					const dy = t.mesh.position.y - mine.y;
+					if (Math.sqrt(dx * dx + dy * dy) < 0.6) {
+						this.gameContainer.remove(t.mesh); this.torpedoList.splice(ti, 1);
+						s.torpedoHits++;
+						this.triggerMineChainExplosion(chain, mi);
+						break;
+					}
+				}
+			}
+		}
+		// Player colliding with chain mines
+		if (s.invincibleTimer <= 0) {
+			for (const chain of this.mineChains) {
+				for (let mi = 0; mi < chain.mines.length; mi++) {
+					const mine = chain.mines[mi]; if (!mine.alive) continue;
+					const dx = this.submarine.position.x - mine.x;
+					const dy = this.submarine.position.y - mine.y;
+					if (Math.sqrt(dx * dx + dy * dy) < 0.7) {
+						this.triggerMineChainExplosion(chain, mi);
+						this.dmgPlayer();
+						break;
+					}
+				}
+			}
+		}
 	}
 
 	private killEnemy(e: EnemyData, idx: number) {
 		const s = this.state;
 		const color = e.type === 'mine' ? 0xff4444 : e.type === 'boss' ? 0xff8800 : 0xff6600;
 		this.boom(e.mesh.position.x, e.mesh.position.y, color, e.type === 'boss' ? 20 : 10);
+		this.spawnShockwave(e.mesh.position.x, e.mesh.position.y, color, e.type === 'boss' ? 5 : 2);
 		const audio = (this._w as any).__audioSystem; if (audio) audio.playExplosion();
 		s.score += e.points * (1 + s.combo * 0.1); s.kills++; s.waveEnemiesKilled++;
 		if (e.type === 'mine') s.minesCleared++;
@@ -1168,6 +1224,331 @@ export class GameSystem extends createSystem({}) {
 				vy: 0.3 + Math.random() * 0.5, vz: 0,
 				life: 0.8 + Math.random() * 0.5, maxLife: 1.3,
 			});
+		}
+	}
+
+	// ── Treasure System ──────────────────────────────────────────
+	private spawnTreasure() {
+		const x = (Math.random() - 0.5) * 20;
+		const y = 4;
+		const group = new Group();
+		// Chest body
+		const body = new Mesh(
+			new BoxGeometry(0.5, 0.35, 0.35),
+			new MeshStandardMaterial({ color: 0x8b4513, roughness: 0.7, metalness: 0.3 })
+		);
+		group.add(body);
+		// Lid
+		const lid = new Mesh(
+			new BoxGeometry(0.52, 0.12, 0.37),
+			new MeshStandardMaterial({ color: 0xa0522d, roughness: 0.6, metalness: 0.3 })
+		);
+		lid.position.y = 0.22;
+		group.add(lid);
+		// Gold trim
+		const trim = new Mesh(
+			new BoxGeometry(0.54, 0.04, 0.08),
+			new MeshStandardMaterial({ color: 0xffd700, emissive: 0xffd700, emissiveIntensity: 0.4, metalness: 0.9 })
+		);
+		trim.position.y = 0.14;
+		group.add(trim);
+		// Glow
+		const glow = new Mesh(
+			new SphereGeometry(0.4, 8, 8),
+			new MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.15, blending: AdditiveBlending })
+		);
+		group.add(glow);
+		group.position.set(x, y, 0);
+		this.gameContainer.add(group);
+		const waveMultiplier = Math.floor(this.state.wave / 3) + 1;
+		this.treasures.push({ mesh: group, x, y, vy: -0.4 - Math.random() * 0.3, phase: Math.random() * Math.PI * 2, value: 500 * waveMultiplier, collected: false });
+	}
+
+	private updateTreasures(dt: number) {
+		this.treasureSpawnTimer += dt;
+		const spawnInterval = this.state.mode === 'zen' ? 8 : 15;
+		if (this.treasureSpawnTimer >= spawnInterval) {
+			this.treasureSpawnTimer = 0;
+			this.spawnTreasure();
+		}
+
+		const sx = this.submarine.position.x;
+		const sy = this.submarine.position.y;
+		for (let i = this.treasures.length - 1; i >= 0; i--) {
+			const t = this.treasures[i];
+			t.phase += dt * 2;
+			t.y += t.vy * dt;
+			t.mesh.position.y = t.y + Math.sin(t.phase) * 0.15;
+			t.mesh.position.x = t.x + Math.sin(t.phase * 0.7) * 0.3;
+			t.mesh.rotation.y += dt * 0.8;
+
+			// Proximity glow boost
+			const dx = sx - t.mesh.position.x;
+			const dy = sy - t.mesh.position.y;
+			const dist = Math.sqrt(dx * dx + dy * dy);
+			if (dist < 3) {
+				const glowChild = t.mesh.children[3] as Mesh;
+				if (glowChild) {
+					(glowChild.material as MeshBasicMaterial).opacity = 0.15 + (1 - dist / 3) * 0.2;
+				}
+			}
+
+			// Collect
+			if (dist < 1.2 && !t.collected) {
+				t.collected = true;
+				this.state.score += t.value;
+				this.treasuresCollected++;
+				this.boom(t.mesh.position.x, t.mesh.position.y, 0xffd700, 15);
+				this.spawnShockwave(t.mesh.position.x, t.mesh.position.y, 0xffd700, 3);
+				this.state.powerUpTextName = `TREASURE +${t.value}`;
+				this.state.powerUpTextTimer = 2;
+				const audio = (this._w as any).__audioSystem;
+				if (audio) audio.playPowerUp();
+				this.gameContainer.remove(t.mesh);
+				this.treasures.splice(i, 1);
+				continue;
+			}
+
+			// Remove if fallen too far
+			if (t.y < -10) {
+				this.gameContainer.remove(t.mesh);
+				this.treasures.splice(i, 1);
+			}
+		}
+	}
+
+	// ── Mine Chains ──────────────────────────────────────────────
+	private spawnMineChains() {
+		const chainCount = 3;
+		for (let c = 0; c < chainCount; c++) {
+			const baseX = (Math.random() - 0.5) * 20;
+			const baseY = DEPTH_Y[Math.floor(Math.random() * 3)];
+			const mineCount = 3 + Math.floor(Math.random() * 3);
+			const mines: MineChainData['mines'] = [];
+			const linkMeshes: Mesh[] = [];
+
+			for (let m = 0; m < mineCount; m++) {
+				const mx = baseX + m * (1.2 + Math.random() * 0.5) * (Math.random() < 0.5 ? 1 : -1);
+				const my = baseY + (Math.random() - 0.5) * 2;
+				const mineMesh = new Mesh(
+					new SphereGeometry(0.25, 8, 8),
+					new MeshStandardMaterial({ color: 0x444444, roughness: 0.6, metalness: 0.8 })
+				);
+				// Spikes
+				for (let sp = 0; sp < 6; sp++) {
+					const spike = new Mesh(
+						new ConeGeometry(0.06, 0.15, 4),
+						new MeshStandardMaterial({ color: 0x666666, metalness: 0.7 })
+					);
+					const phi = (sp / 6) * Math.PI * 2;
+					spike.position.set(Math.cos(phi) * 0.25, Math.sin(phi) * 0.25, 0);
+					spike.rotation.z = phi - Math.PI / 2;
+					mineMesh.add(spike);
+				}
+				// Red warning light
+				const light = new Mesh(
+					new SphereGeometry(0.06, 6, 6),
+					new MeshBasicMaterial({ color: 0xff0000, transparent: true, opacity: 0.8 })
+				);
+				mineMesh.add(light);
+				mineMesh.position.set(mx, my, 0);
+				this.gameContainer.add(mineMesh);
+				mines.push({ mesh: mineMesh, x: mx, y: my, alive: true });
+
+				// Chain link to previous mine
+				if (m > 0) {
+					const prev = mines[m - 1];
+					const linkMat = new MeshBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.3 });
+					const dx = mx - prev.x;
+					const dy = my - prev.y;
+					const linkLen = Math.sqrt(dx * dx + dy * dy);
+					const link = new Mesh(new PlaneGeometry(linkLen, 0.04), linkMat);
+					link.position.set((mx + prev.x) / 2, (my + prev.y) / 2, 0);
+					link.rotation.z = Math.atan2(dy, dx);
+					this.gameContainer.add(link);
+					linkMeshes.push(link);
+				}
+			}
+			this.mineChains.push({ mines, linkMeshes });
+		}
+	}
+
+	private updateMineChains(_dt: number) {
+		// Pulsate mine warning lights
+		for (const chain of this.mineChains) {
+			for (const mine of chain.mines) {
+				if (!mine.alive) continue;
+				const lightChild = mine.mesh.children[mine.mesh.children.length - 1] as Mesh;
+				if (lightChild) {
+					(lightChild.material as MeshBasicMaterial).opacity = 0.4 + Math.sin(Date.now() * 0.003 + mine.x) * 0.4;
+				}
+			}
+		}
+	}
+
+	private triggerMineChainExplosion(chain: MineChainData, startIdx: number) {
+		const detonateQueue = [startIdx];
+		const detonated = new Set<number>();
+		const detonate = () => {
+			if (detonateQueue.length === 0) return;
+			const idx = detonateQueue.shift()!;
+			if (detonated.has(idx)) return;
+			detonated.add(idx);
+			const mine = chain.mines[idx];
+			if (!mine.alive) return;
+			mine.alive = false;
+			this.boom(mine.x, mine.y, 0xff6600, 20);
+			this.spawnShockwave(mine.x, mine.y, 0xff4400, 4);
+			this.shake(0.15, 0.3);
+			const audio = (this._w as any).__audioSystem;
+			if (audio) audio.playExplosion();
+			this.gameContainer.remove(mine.mesh);
+			this.state.score += 150;
+			this.state.minesCleared++;
+
+			// Damage nearby enemies
+			for (const e of this.enemies) {
+				const dx = e.mesh.position.x - mine.x;
+				const dy = e.mesh.position.y - mine.y;
+				if (dx * dx + dy * dy < 9) {
+					e.hp -= 2;
+				}
+			}
+
+			// Queue adjacent mines
+			if (idx > 0 && chain.mines[idx - 1].alive) detonateQueue.push(idx - 1);
+			if (idx < chain.mines.length - 1 && chain.mines[idx + 1].alive) detonateQueue.push(idx + 1);
+			setTimeout(detonate, 150);
+		};
+		detonate();
+		// Remove chain links
+		for (const link of chain.linkMeshes) {
+			this.gameContainer.remove(link);
+		}
+		chain.linkMeshes = [];
+	}
+
+	// ── Bioluminescent Plankton ──────────────────────────────────
+	private spawnBioluminescence() {
+		const count = 80;
+		for (let i = 0; i < count; i++) {
+			const x = (Math.random() - 0.5) * 30;
+			const y = -8 + Math.random() * 12;
+			const size = 0.02 + Math.random() * 0.04;
+			const mesh = new Mesh(
+				new SphereGeometry(size, 4, 4),
+				new MeshBasicMaterial({
+					color: Math.random() < 0.3 ? 0x00ffaa : Math.random() < 0.5 ? 0x00ccff : 0x40e0d0,
+					transparent: true,
+					opacity: 0.05 + Math.random() * 0.1,
+					blending: AdditiveBlending,
+				})
+			);
+			mesh.position.set(x, y, -2 + Math.random() * 4);
+			this.gameContainer.add(mesh);
+			this.plankton.push({ mesh, x, y, baseOpacity: 0.05 + Math.random() * 0.1, phase: Math.random() * Math.PI * 2 });
+		}
+	}
+
+	private updatePlankton(dt: number) {
+		const sx = this.submarine.position.x;
+		const sy = this.submarine.position.y;
+		for (const p of this.plankton) {
+			p.phase += dt * (0.5 + Math.random() * 0.2);
+			p.mesh.position.y = p.y + Math.sin(p.phase) * 0.3;
+			p.mesh.position.x = p.x + Math.sin(p.phase * 0.6) * 0.2;
+			// React to submarine proximity — glow brighter when sub passes
+			const dx = sx - p.mesh.position.x;
+			const dy = sy - p.mesh.position.y;
+			const dist = Math.sqrt(dx * dx + dy * dy);
+			const mat = p.mesh.material as MeshBasicMaterial;
+			if (dist < 4) {
+				const excitement = 1 - dist / 4;
+				mat.opacity = p.baseOpacity + excitement * 0.4;
+			} else {
+				mat.opacity = p.baseOpacity + Math.sin(p.phase * 2) * 0.03;
+			}
+		}
+	}
+
+	// ── Shockwave Effects ────────────────────────────────────────
+	private spawnShockwave(x: number, y: number, color: number, maxRadius: number) {
+		const mesh = new Mesh(
+			new RingGeometry(0.1, 0.2, 32),
+			new MeshBasicMaterial({ color, transparent: true, opacity: 0.6, side: DoubleSide, blending: AdditiveBlending })
+		);
+		mesh.position.set(x, y, 0.1);
+		this.gameContainer.add(mesh);
+		this.shockwaves.push({ mesh, life: 0, maxLife: 0.8, maxRadius });
+	}
+
+	private updateShockwaves(dt: number) {
+		for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+			const sw = this.shockwaves[i];
+			sw.life += dt;
+			const t = sw.life / sw.maxLife;
+			if (t >= 1) {
+				this.gameContainer.remove(sw.mesh);
+				this.shockwaves.splice(i, 1);
+				continue;
+			}
+			const radius = sw.maxRadius * t;
+			sw.mesh.scale.set(radius, radius, 1);
+			(sw.mesh.material as MeshBasicMaterial).opacity = 0.6 * (1 - t);
+		}
+	}
+
+	// ── Enemy Formations ──────────────────────────────────────────
+	private updateFormations(dt: number) {
+		if (!this.state.playing || this.state.wave < 4) return;
+		this.formationTimer += dt;
+		const interval = this.state.difficulty === 'insane' ? 20 : this.state.difficulty === 'hard' ? 30 : 40;
+		if (this.formationTimer >= interval) {
+			this.formationTimer = 0;
+			this.spawnFormation();
+		}
+	}
+
+	private spawnFormation() {
+		const formationType = Math.random();
+		const depthIdx = Math.floor(Math.random() * 3);
+		const baseY = DEPTH_Y[depthIdx];
+
+		if (formationType < 0.33) {
+			// V-formation
+			for (let i = 0; i < 5; i++) {
+				const offsetX = (i - 2) * 1.5;
+				const offsetY = -Math.abs(i - 2) * 0.8;
+				const type = i === 2 ? 'destroyer' : 'patrol';
+				this.spawnAt(type, 15 + offsetX, baseY + offsetY);
+			}
+			this.state.waveAnnounceName = '⚠ V-FORMATION INCOMING!';
+			this.state.waveAnnounceTimer = 2;
+		} else if (formationType < 0.66) {
+			// Flanking — enemies from both sides
+			for (let i = 0; i < 3; i++) {
+				this.spawnAt('hunter', 15, baseY + (i - 1) * 1.5);
+				this.spawnAt('hunter', -15, baseY + (i - 1) * 1.5);
+			}
+			this.state.waveAnnounceName = '⚠ FLANKING MANEUVER!';
+			this.state.waveAnnounceTimer = 2;
+		} else {
+			// Convoy line — single file
+			for (let i = 0; i < 6; i++) {
+				this.spawnAt(i === 0 ? 'destroyer' : 'patrol', 15 + i * 2.5, baseY);
+			}
+			this.state.waveAnnounceName = '⚠ CONVOY DETECTED!';
+			this.state.waveAnnounceTimer = 2;
+		}
+		const audio = (this._w as any).__audioSystem;
+		if (audio) audio.playWaveStart();
+	}
+
+	private spawnAt(type: string, x: number, y: number) {
+		this.spawn(type);
+		const newEnemy = this.enemies[this.enemies.length - 1];
+		if (newEnemy) {
+			newEnemy.mesh.position.set(x, y, 0);
 		}
 	}
 

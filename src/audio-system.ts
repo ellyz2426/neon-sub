@@ -303,7 +303,39 @@ export class AudioSystem extends createSystem({}) {
 		noise.start(now);
 	}
 
+	playTreasureCollect() {
+		if (!this.ctx) return;
+		this.ensureCtx();
+		const now = this.ctx.currentTime;
+		// Sparkly ascending arpeggio
+		const notes = [523, 659, 784, 1047];
+		for (let i = 0; i < notes.length; i++) {
+			const osc = this.ctx.createOscillator();
+			osc.type = 'sine';
+			osc.frequency.value = notes[i];
+			const gain = this.ctx.createGain();
+			gain.gain.setValueAtTime(0.08, now + i * 0.08);
+			gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.3);
+			osc.connect(gain).connect(this.sfxGain);
+			osc.start(now + i * 0.08);
+			osc.stop(now + i * 0.08 + 0.3);
+		}
+	}
+
 	update() {
-		// Nothing per-frame needed
+		// Dynamic music intensity based on depth
+		if (this.musicPlaying && this.ctx && this.musicGain) {
+			const game = ((this as any).world as any).__gameSystem;
+			if (game) {
+				const s = game.getState();
+				if (s.playing) {
+					const depthFactor = 1 + s.depthLevel * 0.15;
+					const comboPulse = s.combo > 3 ? 1.1 : 1;
+					const targetVol = this.musicVolume * depthFactor * comboPulse;
+					const current = this.musicGain.gain.value;
+					this.musicGain.gain.value = current + (targetVol - current) * 0.02;
+				}
+			}
+		}
 	}
 }

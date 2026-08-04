@@ -92,6 +92,10 @@
     <div class="label">DEPTH CHARGES DODGED</div>
     <div class="value" id="dodged">0</div>
   </div>
+  <div class="row">
+    <div class="label">TREASURES FOUND</div>
+    <div class="value" id="treasures-found">0</div>
+  </div>
   <div class="btn" id="btn-retry">
     <div class="btn-text">RETRY</div>
   </div>
